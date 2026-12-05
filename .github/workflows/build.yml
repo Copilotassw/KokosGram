@@ -10,49 +10,94 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Checkout all 155 Telegram gifts
+      - name: Checkout 155 gifts
         uses: actions/checkout@v4
         with:
           repository: denzyve/cdn-telegram-gifts
           path: temp_gifts
 
-      - name: Move gifts to assets
+      - name: Move gifts
         run: |
           mkdir -p app/src/main/assets/gifts
           cp temp_gifts/assets/tgs/*.tgs app/src/main/assets/gifts/
           rm -rf temp_gifts
 
-      - name: Unpack kodik.txt and wire 155 gifts
+      - name: Unpack kodik
         run: |
           python3 -c '
           import os, re, glob
-
-          txt_files = [f for f in glob.glob("*.txt") if f.lower() != "readme.txt"]
-          with open(txt_files[0], "r", encoding="utf-8") as f:
-              text = f.read()
-
-          pattern = r"(?m)^((?:app/[\w/.-]+|gradle\.properties|settings\.gradle\.kts|build\.gradle\.kts)(?: \(корневой\))?)\s*\n"
-          parts = re.split(pattern, text)
-
+          f_list = [f for f in glob.glob("*.txt") if f.lower() != "readme.txt"]
+          text = open(f_list[0], "r", encoding="utf-8").read()
+          pat = r"(?m)^((?:app/[\w/.-]+|gradle\.properties|settings\.gradle\.kts|build\.gradle\.kts)(?: \(корневой\))?)\s*\n"
+          parts = re.split(pat, text)
           for i in range(1, len(parts), 2):
-              raw_path = parts[i].replace(" (корневой)", "").strip()
-              content = re.split(r"\n\d+\.\s+[А-ЯЁA-Z].*\n", parts[i+1])[0].strip() + "\n"
-              os.makedirs(os.path.dirname(raw_path) or ".", exist_ok=True)
-              with open(raw_path, "w", encoding="utf-8") as out:
-                  out.write(content)
+              p = parts[i].replace(" (корневой)", "").strip()
+              c = re.split(r"\n\d+\.\s+[А-ЯЁA-Z].*\n", parts[i+1])[0].strip() + "\n"
+              os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+              open(p, "w", encoding="utf-8").write(c)
+          if os.path.exists("app/src/main/res/raw/README_LOTTIE.txt"):
+              os.remove("app/src/main/res/raw/README_LOTTIE.txt")
+          '      - name: Wire Gradle and 155 gifts
+        run: |
+          python3 -c '
+          g = [
+              "plugins {",
+              "    id(\"com.android.application\")",
+              "    id(\"org.jetbrains.kotlin.android\")",
+              "    id(\"org.jetbrains.kotlin.plugin.compose\")",
+              "    id(\"com.google.devtools.ksp\")",
+              "}",
+              "android {",
+              "    namespace = \"com.kokosgram.app\"",
+              "    compileSdk = 35",
+              "    defaultConfig {",
+              "        applicationId = \"com.kokosgram.app\"",
+              "        minSdk = 24",
+              "        targetSdk = 35",
+              "        versionCode = 1",
+              "        versionName = \"1.0.0\"",
+              "    }",
+              "    signingConfigs {",
+              "        getByName(\"debug\") {",
+              "            enableV1Signing = true",
+              "            enableV2Signing = true",
+              "        }",
+              "    }",
+              "    buildTypes {",
+              "        release {",
+              "            isMinifyEnabled = false",
+              "            signingConfig = signingConfigs.getByName(\"debug\")",
+              "        }",
+              "    }",
+              "    compileOptions {",
+              "        sourceCompatibility = JavaVersion.VERSION_17",
+              "        targetCompatibility = JavaVersion.VERSION_17",
+              "    }",
+              "    kotlinOptions { jvmTarget = \"17\" }",
+              "    buildFeatures { compose = true }",
+              "}",
+              "dependencies {",
+              "    implementation(platform(\"androidx.compose:compose-bom:2024.12.01\"))",
+              "    implementation(\"androidx.core:core-ktx:1.15.0\")",
+              "    implementation(\"androidx.lifecycle:lifecycle-runtime-ktx:2.8.7\")",
+              "    implementation(\"androidx.lifecycle:lifecycle-runtime-compose:2.8.7\")",
+              "    implementation(\"androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7\")",
+              "    implementation(\"androidx.activity:activity-compose:1.9.3\")",
+              "    implementation(\"androidx.compose.ui:ui\")",
+              "    implementation(\"androidx.compose.ui:ui-graphics\")",
+              "    implementation(\"androidx.compose.ui:ui-tooling-preview\")",
+              "    implementation(\"androidx.compose.material3:material3\")",
+              "    implementation(\"androidx.compose.material:material-icons-extended\")",
+              "    implementation(\"androidx.navigation:navigation-compose:2.8.5\")",
+              "    implementation(\"com.airbnb.android:lottie-compose:6.6.2\")",
+              "    implementation(\"androidx.room:room-runtime:2.6.1\")",
+              "    implementation(\"androidx.room:room-ktx:2.6.1\")",
+              "    ksp(\"androidx.room:room-compiler:2.6.1\")",
+              "}"
+          ]
+          open("app/build.gradle.kts", "w", encoding="utf-8").write("\n".join(g) + "\n")
 
-          rm_file = "app/src/main/res/raw/README_LOTTIE.txt"
-          if os.path.exists(rm_file):
-              os.remove(rm_file)
-
-          with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
-              gradle_txt = f.read()
-          if "lottie-compose" not in gradle_txt:
-              gradle_txt = gradle_txt.replace("dependencies {", "dependencies {\n    implementation(\"com.airbnb.android:lottie-compose:6.6.2\")")
-              with open("app/build.gradle.kts", "w", encoding="utf-8") as f:
-                  f.write(gradle_txt)
-
-          app_lines = [
+          app = [
               "package com.kokosgram.app",
               "import android.app.Application",
               "import com.kokosgram.app.data.model.GiftCatalog",
@@ -63,30 +108,18 @@ jobs:
               "    }",
               "}"
           ]
-          with open("app/src/main/java/com/kokosgram/app/KokosGramApp.kt", "w", encoding="utf-8") as f:
-              f.write("\n".join(app_lines) + "\n")
+          open("app/src/main/java/com/kokosgram/app/KokosGramApp.kt", "w", encoding="utf-8").write("\n".join(app) + "\n")
 
-          lottie_lines = [
+          lot = [
               "package com.kokosgram.app.ui.components",
               "import androidx.annotation.RawRes",
-              "import androidx.compose.foundation.layout.Box",
-              "import androidx.compose.foundation.layout.fillMaxSize",
-              "import androidx.compose.foundation.layout.size",
+              "import androidx.compose.foundation.layout.*",
               "import androidx.compose.material3.Text",
-              "import androidx.compose.runtime.Composable",
-              "import androidx.compose.runtime.getValue",
-              "import androidx.compose.ui.Alignment",
-              "import androidx.compose.ui.Modifier",
-              "import androidx.compose.ui.unit.Dp",
-              "import androidx.compose.ui.unit.dp",
-              "import androidx.compose.ui.unit.sp",
-              "import com.airbnb.android.lottie.compose.LottieAnimation",
-              "import com.airbnb.android.lottie.compose.LottieCompositionSpec",
-              "import com.airbnb.android.lottie.compose.LottieConstants",
-              "import com.airbnb.android.lottie.compose.animateLottieCompositionAsState",
-              "import com.airbnb.android.lottie.compose.rememberLottieComposition",
+              "import androidx.compose.runtime.*",
+              "import androidx.compose.ui.*",
+              "import androidx.compose.ui.unit.*",
+              "import com.airbnb.android.lottie.compose.*",
               "import com.kokosgram.app.data.model.GiftCatalog",
-              "",
               "@Composable",
               "fun LottieGiftView(",
               "    @RawRes rawResId: Int = 0,",
@@ -96,46 +129,30 @@ jobs:
               "    speed: Float = 1f,",
               "    assetFileName: String? = null",
               ") {",
-              "    val resolved = assetFileName ?: GiftCatalog.gifts.find { it.rawResId == rawResId && rawResId != 0 }?.assetFileName",
-              "    val spec = if (!resolved.isNullOrEmpty()) LottieCompositionSpec.Asset(resolved) else LottieCompositionSpec.RawRes(rawResId)",
-              "    val composition by rememberLottieComposition(spec)",
-              "    val progress by animateLottieCompositionAsState(composition = composition, iterations = LottieConstants.IterateForever, speed = speed)",
+              "    val res = assetFileName ?: GiftCatalog.gifts.find { it.rawResId == rawResId && rawResId != 0 }?.assetFileName",
+              "    val spec = if (!res.isNullOrEmpty()) LottieCompositionSpec.Asset(res) else LottieCompositionSpec.RawRes(rawResId)",
+              "    val comp by rememberLottieComposition(spec)",
+              "    val prog by animateLottieCompositionAsState(composition = comp, iterations = LottieConstants.IterateForever, speed = speed)",
               "    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {",
-              "        if (composition != null) LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.fillMaxSize())",
+              "        if (comp != null) LottieAnimation(composition = comp, progress = { prog }, modifier = Modifier.fillMaxSize())",
               "        else Text(text = fallbackEmoji, fontSize = (size.value * 0.55f).sp)",
               "    }",
               "}"
           ]
-          with open("app/src/main/java/com/kokosgram/app/ui/components/LottieGiftView.kt", "w", encoding="utf-8") as f:
-              f.write("\n".join(lottie_lines) + "\n")
+          open("app/src/main/java/com/kokosgram/app/ui/components/LottieGiftView.kt", "w", encoding="utf-8").write("\n".join(lot) + "\n")
 
-          with open("app/src/main/java/com/kokosgram/app/data/model/Models.kt", "r", encoding="utf-8") as f:
-              models = f.read()
+          m = open("app/src/main/java/com/kokosgram/app/data/model/Models.kt", "r", encoding="utf-8").read()
+          m = m.replace("import androidx.annotation.RawRes", "import android.content.Context\nimport androidx.annotation.RawRes")
+          m = m.replace("@RawRes val rawResId: Int,", "@RawRes val rawResId: Int = 0,\n    val assetFileName: String? = null,")
+          m = m.replace("val gifts = listOf(", "var gifts: List<GiftCatalogItem> = emptyList()\n    private val _dummy = listOf(")
+          fn = "fun initFromAssets(c: Context) {\n        val fs = c.assets.list(\"gifts\")?.filter { it.endsWith(\".tgs\") }?.sorted().orEmpty()\n        val ps = listOf(15, 25, 50, 75, 100, 150, 250, 500, 1000)\n        val cs = listOf(0xFF50A8EB, 0xFFE91E63, 0xFFFFB300, 0xFF26A69A, 0xFF7B1FA2, 0xFFFF7043)\n        gifts = fs.mapIndexed { i, n -> val id = n.substringBeforeLast(\".\"); val num = id.takeLast(4); GiftCatalogItem(id, \"Подарок #$num\", \"\U0001F381\", ps[i % ps.size], i + 1, \"gifts/$n\", cs[i % cs.size], \"Подарок Telegram #$num\") }\n    }\n    fun findGift(id: String?): GiftCatalogItem? ="
+          m = m.replace("fun findGift(id: String?): GiftCatalogItem? =", fn)
+          open("app/src/main/java/com/kokosgram/app/data/model/Models.kt", "w", encoding="utf-8").write(m)
 
-          models = models.replace("import androidx.annotation.RawRes", "import android.content.Context\nimport androidx.annotation.RawRes")
-          models = models.replace("@RawRes val rawResId: Int,", "@RawRes val rawResId: Int = 0,\n    val assetFileName: String? = null,")
-          models = models.replace("val gifts = listOf(", "var gifts: List<GiftCatalogItem> = emptyList()\n    private val _dummy = listOf(")
-          inject_fn = """    fun initFromAssets(context: Context) {
-                  val files = context.assets.list("gifts")?.filter { it.endsWith(".tgs") }?.sorted().orEmpty()
-                  val prices = listOf(15, 25, 50, 75, 100, 150, 250, 500, 1000)
-                  val colors = listOf(0xFF50A8EB, 0xFFE91E63, 0xFFFFB300, 0xFF26A69A, 0xFF7B1FA2, 0xFFFF7043)
-                  gifts = files.mapIndexed { idx, name ->
-                      val id = name.substringBeforeLast(".")
-                      val num = id.takeLast(4)
-                      GiftCatalogItem(id, "Подарок #$num", "\U0001F381", prices[idx % prices.size], idx + 1, "gifts/$name", colors[idx % colors.size], "Подарок Telegram #$num")
-                  }
-              }
-              fun findGift(id: String?): GiftCatalogItem? ="""
-          models = models.replace("fun findGift(id: String?): GiftCatalogItem? =", inject_fn)
-          with open("app/src/main/java/com/kokosgram/app/data/model/Models.kt", "w", encoding="utf-8") as f:
-              f.write(models)
-
-          with open("app/src/main/java/com/kokosgram/app/ui/screens/GiftBottomSheet.kt", "r", encoding="utf-8") as f:
-              sheet = f.read()
-          sheet = sheet.replace("import androidx.compose.foundation.layout.Column", "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.layout.heightIn")
-          sheet = sheet.replace("Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {", "Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {")
-          with open("app/src/main/java/com/kokosgram/app/ui/screens/GiftBottomSheet.kt", "w", encoding="utf-8") as f:
-              f.write(sheet)
+          s = open("app/src/main/java/com/kokosgram/app/ui/screens/GiftBottomSheet.kt", "r", encoding="utf-8").read()
+          s = s.replace("import androidx.compose.foundation.layout.Column", "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.layout.heightIn")
+          s = s.replace("Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {", "Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {")
+          open("app/src/main/java/com/kokosgram/app/ui/screens/GiftBottomSheet.kt", "w", encoding="utf-8").write(s)
           '
 
       - name: Set up JDK 17
@@ -159,3 +176,5 @@ jobs:
         with:
           name: KokosGram-Release-APK
           path: app/build/outputs/apk/release/app-release.apk
+
+          
