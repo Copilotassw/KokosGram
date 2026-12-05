@@ -36,6 +36,10 @@ jobs:
               with open(raw_path, "w", encoding="utf-8") as out:
                   out.write(content)
 
+          rm_file = "app/src/main/res/raw/README_LOTTIE.txt"
+          if os.path.exists(rm_file):
+              os.remove(rm_file)
+
           with open("app/src/main/java/com/kokosgram/app/KokosGramApp.kt", "w", encoding="utf-8") as f:
               f.write("package com.kokosgram.app\nimport android.app.Application\nimport com.kokosgram.app.data.model.GiftCatalog\nclass KokosGramApp : Application() {\n    override fun onCreate() {\n        super.onCreate()\n        GiftCatalog.initFromAssets(this)\n    }\n}\n")
 
