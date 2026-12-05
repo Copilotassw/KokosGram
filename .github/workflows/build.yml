@@ -13,17 +13,17 @@ jobs:
       - name: Download all 155 Telegram gifts automatically
         run: |
           mkdir -p app/src/main/assets/gifts
-          git clone --depth 1 https://github.com/denzyve/cdn-telegram-gifts.git temp_gifts
-
+          git clone --depth 1 https://github.com temp_gifts
           cp temp_gifts/assets/tgs/*.tgs app/src/main/assets/gifts/
           rm -rf temp_gifts
 
       - name: Unpack kodik.txt and wire 155 gifts
         run: |
           python3 -c '
-          import os, re
+          import os, re, glob
 
-          with open("kodik.txt", "r", encoding="utf-8") as f:
+          txt_files = [f for f in glob.glob("*.txt") if f.lower() != "readme.txt"]
+          with open(txt_files[0], "r", encoding="utf-8") as f:
               text = f.read()
 
           pattern = r"(?m)^((?:app/[\w/.-]+|gradle\.properties|settings\.gradle\.kts|build\.gradle\.kts)(?: \(корневой\))?)\s*\n"
@@ -105,16 +105,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build Release APK
-        run: gradle assembleRelease
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          gradle assembleRelease
 
       - name: Upload KokosGram APK
         uses: actions/upload-artifact@v4
