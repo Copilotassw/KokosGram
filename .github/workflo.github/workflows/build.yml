@@ -13,7 +13,8 @@ jobs:
       - name: Download all 155 Telegram gifts automatically
         run: |
           mkdir -p app/src/main/assets/gifts
-          git clone --depth 1 https://github.com temp_gifts
+          git clone --depth 1 https://github.com/denzyve/cdn-telegram-gifts.git temp_gifts
+
           cp temp_gifts/assets/tgs/*.tgs app/src/main/assets/gifts/
           rm -rf temp_gifts
 
