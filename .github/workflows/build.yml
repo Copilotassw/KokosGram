@@ -45,39 +45,69 @@ jobs:
           if os.path.exists(rm_file):
               os.remove(rm_file)
 
+          with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
+              gradle_txt = f.read()
+          if "lottie-compose" not in gradle_txt:
+              gradle_txt = gradle_txt.replace("dependencies {", "dependencies {\n    implementation(\"com.airbnb.android:lottie-compose:6.6.2\")")
+              with open("app/build.gradle.kts", "w", encoding="utf-8") as f:
+                  f.write(gradle_txt)
+
+          app_lines = [
+              "package com.kokosgram.app",
+              "import android.app.Application",
+              "import com.kokosgram.app.data.model.GiftCatalog",
+              "class KokosGramApp : Application() {",
+              "    override fun onCreate() {",
+              "        super.onCreate()",
+              "        GiftCatalog.initFromAssets(this)",
+              "    }",
+              "}"
+          ]
           with open("app/src/main/java/com/kokosgram/app/KokosGramApp.kt", "w", encoding="utf-8") as f:
-              f.write("package com.kokosgram.app\nimport android.app.Application\nimport com.kokosgram.app.data.model.GiftCatalog\nclass KokosGramApp : Application() {\n    override fun onCreate() {\n        super.onCreate()\n        GiftCatalog.initFromAssets(this)\n    }\n}\n")
+              f.write("\n".join(app_lines) + "\n")
 
+          lottie_lines = [
+              "package com.kokosgram.app.ui.components",
+              "import androidx.annotation.RawRes",
+              "import androidx.compose.foundation.layout.Box",
+              "import androidx.compose.foundation.layout.fillMaxSize",
+              "import androidx.compose.foundation.layout.size",
+              "import androidx.compose.material3.Text",
+              "import androidx.compose.runtime.Composable",
+              "import androidx.compose.runtime.getValue",
+              "import androidx.compose.ui.Alignment",
+              "import androidx.compose.ui.Modifier",
+              "import androidx.compose.ui.unit.Dp",
+              "import androidx.compose.ui.unit.dp",
+              "import androidx.compose.ui.unit.sp",
+              "import com.airbnb.android.lottie.compose.LottieAnimation",
+              "import com.airbnb.android.lottie.compose.LottieCompositionSpec",
+              "import com.airbnb.android.lottie.compose.LottieConstants",
+              "import com.airbnb.android.lottie.compose.animateLottieCompositionAsState",
+              "import com.airbnb.android.lottie.compose.rememberLottieComposition",
+              "import com.kokosgram.app.data.model.GiftCatalog",
+              "",
+              "@Composable",
+              "fun LottieGiftView(",
+              "    @RawRes rawResId: Int = 0,",
+              "    modifier: Modifier = Modifier,",
+              "    size: Dp = 80.dp,",
+              "    fallbackEmoji: String = \"\U0001F381\",",
+              "    speed: Float = 1f,",
+              "    assetFileName: String? = null",
+              ") {",
+              "    val resolved = assetFileName ?: GiftCatalog.gifts.find { it.rawResId == rawResId && rawResId != 0 }?.assetFileName",
+              "    val spec = if (!resolved.isNullOrEmpty()) LottieCompositionSpec.Asset(resolved) else LottieCompositionSpec.RawRes(rawResId)",
+              "    val composition by rememberLottieComposition(spec)",
+              "    val progress by animateLottieCompositionAsState(composition = composition, iterations = LottieConstants.IterateForever, speed = speed)",
+              "    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {",
+              "        if (composition != null) LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.fillMaxSize())",
+              "        else Text(text = fallbackEmoji, fontSize = (size.value * 0.55f).sp)",
+              "    }",
+              "}"
+          ]
           with open("app/src/main/java/com/kokosgram/app/ui/components/LottieGiftView.kt", "w", encoding="utf-8") as f:
-              f.write("""package com.kokosgram.app.ui.components
-          import androidx.annotation.RawRes
-          import androidx.compose.foundation.layout.*
-          import androidx.compose.material3.Text
-          import androidx.compose.runtime.*
-          import androidx.compose.ui.*
-          import androidx.compose.ui.unit.*
-          import com.airbnb.android.lottie.compose.*
-          import com.kokosgram.app.data.model.GiftCatalog
-
-          @Composable
-          fun LottieGiftView(
-              @RawRes rawResId: Int = 0,
-              modifier: Modifier = Modifier,
-              size: Dp = 80.dp,
-              fallbackEmoji: String = "🎁",
-              speed: Float = 1f,
-              assetFileName: String? = null
-          ) {
-              val resolvedAsset = assetFileName ?: GiftCatalog.gifts.find { it.rawResId == rawResId && rawResId != 0 }?.assetFileName
-              val spec = if (!resolvedAsset.isNullOrEmpty()) LottieCompositionSpec.Asset(resolvedAsset) else LottieCompositionSpec.RawRes(rawResId)
-              val composition by rememberLottieComposition(spec)
-              val progress by animateLottieCompositionAsState(composition = composition, iterations = LottieConstants.IterateForever, speed = speed)
-              Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-                  if (composition != null) LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.fillMaxSize())
-                  else Text(text = fallbackEmoji, fontSize = (size.value * 0.55f).sp)
-              }
-          }
-          """)
+              f.write("\n".join(lottie_lines) + "\n")
 
           with open("app/src/main/java/com/kokosgram/app/data/model/Models.kt", "r", encoding="utf-8") as f:
               models = f.read()
@@ -92,7 +122,7 @@ jobs:
                   gifts = files.mapIndexed { idx, name ->
                       val id = name.substringBeforeLast(".")
                       val num = id.takeLast(4)
-                      GiftCatalogItem(id, "Подарок #$num", "🎁", prices[idx % prices.size], idx + 1, "gifts/$name", colors[idx % colors.size], "Подарок Telegram #$num")
+                      GiftCatalogItem(id, "Подарок #$num", "\U0001F381", prices[idx % prices.size], idx + 1, "gifts/$name", colors[idx % colors.size], "Подарок Telegram #$num")
                   }
               }
               fun findGift(id: String?): GiftCatalogItem? ="""
